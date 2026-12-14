@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import Sale from "@/models/Sale";
 import dbConnection from "@/lib/db";
+import {
+  assertValidSaleItems,
+  decreaseStock,
+  increaseStock,
+} from "@/lib/salesStock";
 
 function normalizeItems(items) {
   return (items || []).map((item) => ({
@@ -36,20 +41,29 @@ export async function POST(request) {
     await dbConnection();
     const body = await request.json();
     const items = normalizeItems(body.items);
+    assertValidSaleItems(items);
 
-    const newSale = await Sale.create({
-      saleNo: body.saleNo || `SAL-${Date.now()}`,
-      customer: body.customer,
-      customerId: body.customerId || null,
-      items,
-      total:
-        body.total !== undefined && body.total !== ""
-          ? Number(body.total)
-          : computeTotal(items),
-      paymentStatus: body.paymentStatus || "paid",
-      status: body.status || "active",
-      note: body.note,
-    });
+    await decreaseStock(items);
+
+    let newSale;
+    try {
+      newSale = await Sale.create({
+        saleNo: body.saleNo || `SAL-${Date.now()}`,
+        customer: body.customer,
+        customerId: body.customerId || null,
+        items,
+        total:
+          body.total !== undefined && body.total !== ""
+            ? Number(body.total)
+            : computeTotal(items),
+        paymentStatus: body.paymentStatus || "paid",
+        status: body.status || "active",
+        note: body.note,
+      });
+    } catch (error) {
+      await increaseStock(items).catch(() => {});
+      throw error;
+    }
 
     return NextResponse.json({ success: true, data: newSale }, { status: 201 });
   } catch (error) {

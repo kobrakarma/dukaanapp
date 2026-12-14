@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  isLowStock,
+  isOutOfStock,
+  lowStockThreshold,
+  productQuantity,
+} from "@/lib/stock";
+import {
   Avatar,
   EmptyState,
   Icon,
@@ -136,6 +142,11 @@ export default function Dashboard() {
     )
     .slice(0, 5);
 
+  const lowStockProducts = products
+    .filter((product) => product.status === "active" && isLowStock(product))
+    .sort((a, b) => productQuantity(a) - productQuantity(b));
+  const outOfStockCount = lowStockProducts.filter(isOutOfStock).length;
+
   const categoryTotals = categories
     .map((category) => ({
       ...category,
@@ -169,6 +180,67 @@ export default function Dashboard() {
             Retry
           </button>
         </div>
+      )}
+
+      {!loading && lowStockProducts.length > 0 && (
+        <section className="animate-fade-up rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-amber-600 shadow-sm">
+                <Icon name="alert" className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-amber-900">
+                  Low stock alert
+                </h2>
+                <p className="mt-0.5 text-xs text-amber-700">
+                  {lowStockProducts.length} product
+                  {lowStockProducts.length === 1 ? "" : "s"} need attention
+                  {outOfStockCount > 0
+                    ? ` · ${outOfStockCount} out of stock`
+                    : ""}
+                  .
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/dashboard/products"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 transition hover:text-amber-950"
+            >
+              Manage inventory
+              <Icon name="arrow-right" className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {lowStockProducts.slice(0, 6).map((product) => (
+              <Link
+                key={product._id}
+                href={`/dashboard/products/${product._id}/edit`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white/70 px-3 py-2.5 transition hover:border-amber-300 hover:bg-white"
+              >
+                <span className="min-w-0 truncate text-xs font-semibold text-slate-800">
+                  {product.name}
+                </span>
+                <span
+                  className={`shrink-0 text-[11px] font-bold ${
+                    isOutOfStock(product) ? "text-rose-600" : "text-amber-700"
+                  }`}
+                >
+                  {isOutOfStock(product)
+                    ? "Out of stock"
+                    : `${productQuantity(product)} left · alert ${lowStockThreshold(product)}`}
+                </span>
+              </Link>
+            ))}
+          </div>
+          {lowStockProducts.length > 6 && (
+            <p className="mt-3 text-[11px] text-amber-700">
+              +{lowStockProducts.length - 6} more products below their alert
+              level
+            </p>
+          )}
+        </section>
       )}
 
       {/* Hero */}
@@ -297,7 +369,7 @@ export default function Dashboard() {
                 <StatCard
                   label="Products"
                   value={products.length}
-                  hint={`${activeProducts} active in catalogue`}
+                  hint={`${activeProducts} active · ${lowStockProducts.length} low stock`}
                   icon="box"
                   tone="indigo"
                   delay={0}

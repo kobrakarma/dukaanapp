@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { productQuantity } from "@/lib/stock";
 import {
   Icon,
   PageHeader,
@@ -127,6 +128,19 @@ export default function AddSalePage() {
 
     if (cleanItems.length === 0) {
       Swal.fire("Error", "Select at least one product", "error");
+      return;
+    }
+
+    const overStock = cleanItems.find((item) => {
+      const product = products.find((p) => p._id === item.productId);
+      return Number(item.qty) > productQuantity(product);
+    });
+    if (overStock) {
+      Swal.fire(
+        "Error",
+        `Not enough stock for ${overStock.name || "the selected product"}`,
+        "error",
+      );
       return;
     }
 
@@ -289,6 +303,10 @@ export default function AddSalePage() {
                 {items.map((item, index) => {
                   const lineTotal =
                     Number(item.qty || 0) * Number(item.price || 0);
+                  const selectedProduct = products.find(
+                    (product) => product._id === item.productId,
+                  );
+                  const available = productQuantity(selectedProduct);
 
                   return (
                     <div
@@ -320,7 +338,8 @@ export default function AddSalePage() {
                             <option value="">Select product</option>
                             {products.map((product) => (
                               <option key={product._id} value={product._id}>
-                                {product.name} ({product.sku})
+                                {product.name} ({product.sku}) —{" "}
+                                {productQuantity(product)} in stock
                               </option>
                             ))}
                           </select>
@@ -332,6 +351,7 @@ export default function AddSalePage() {
                           <input
                             type="number"
                             min="1"
+                            max={item.productId ? available : undefined}
                             className="input py-2"
                             value={item.qty}
                             onChange={(e) =>
@@ -339,6 +359,11 @@ export default function AddSalePage() {
                             }
                             required
                           />
+                          {item.productId && (
+                            <p className="mt-1 text-[10px] text-slate-400">
+                              {available} available
+                            </p>
+                          )}
                         </div>
                         <div className="md:col-span-3">
                           <label className="mb-1 block text-xs font-medium text-slate-500">

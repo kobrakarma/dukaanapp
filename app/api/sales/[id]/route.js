@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import Sale from "@/models/Sale";
 import dbConnection from "@/lib/db";
+import {
+  applyStockChanges,
+  assertValidSaleItems,
+  decreaseStock,
+  increaseStock,
+} from "@/lib/salesStock";
 
 function normalizeItems(items) {
   return (items || []).map((item) => ({
@@ -42,12 +48,21 @@ export async function PUT(request, { params }) {
     const { saleNo, customer, customerId, items, total, paymentStatus, status, note } =
       body;
 
+    const existingSale = await Sale.findById(id);
+    if (!existingSale) {
+      return NextResponse.json(
+        { success: false, error: "Sale not found" },
+        { status: 404 },
+      );
+    }
+
     const updateData = {};
     if (saleNo !== undefined) updateData.saleNo = saleNo;
     if (customer !== undefined) updateData.customer = customer;
     if (customerId !== undefined) updateData.customerId = customerId || null;
     if (items !== undefined) {
       const normalized = normalizeItems(items);
+      assertValidSaleItems(normalized);
       updateData.items = normalized;
       updateData.total =
         total !== undefined && total !== ""
@@ -60,16 +75,20 @@ export async function PUT(request, { params }) {
     if (status !== undefined) updateData.status = status;
     if (note !== undefined) updateData.note = note;
 
-    const updatedSale = await Sale.findByIdAndUpdate(id, updateData, {
-      new: true,
-      runValidators: true,
-    });
+    const previousItems = existingSale.items || [];
+    const nextItems = updateData.items || previousItems;
 
-    if (!updatedSale) {
-      return NextResponse.json(
-        { success: false, error: "Sale not found" },
-        { status: 404 },
-      );
+    await applyStockChanges(previousItems, nextItems);
+
+    let updatedSale;
+    try {
+      updatedSale = await Sale.findByIdAndUpdate(id, updateData, {
+        new: true,
+        runValidators: true,
+      });
+    } catch (error) {
+      await applyStockChanges(nextItems, previousItems).catch(() => {});
+      throw error;
     }
 
     return NextResponse.json(
@@ -89,13 +108,23 @@ export async function DELETE(request, { params }) {
     await dbConnection();
     const { id } = await params;
 
-    const deletedSale = await Sale.findByIdAndDelete(id);
-
-    if (!deletedSale) {
+    const sale = await Sale.findById(id);
+    if (!sale) {
       return NextResponse.json(
         { success: false, error: "Sale not found" },
         { status: 404 },
       );
+    }
+
+    const items = sale.items || [];
+    await increaseStock(items);
+
+    let deletedSale;
+    try {
+      deletedSale = await Sale.findByIdAndDelete(id);
+    } catch (error) {
+      await decreaseStock(items).catch(() => {});
+      throw error;
     }
 
     return NextResponse.json(

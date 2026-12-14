@@ -12,6 +12,7 @@ const sections = [
   {
     title: "Store",
     links: [
+      { href: "/pos", label: "POS", icon: "pos" },
       { href: "/dashboard/products", label: "Products", icon: "box" },
       { href: "/dashboard/sales", label: "Sales", icon: "receipt" },
       { href: "/dashboard/purchases", label: "Purchases", icon: "cart" },

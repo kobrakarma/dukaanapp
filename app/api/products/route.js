@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import Product from "@/models/Product";
 import dbConnection from "@/lib/db";
+import {
+  DEFAULT_LOW_STOCK_THRESHOLD,
+  parseStockInput,
+} from "@/lib/stock";
 
 export async function GET() {
   try {
@@ -26,6 +30,11 @@ export async function POST(request) {
       sku: body.sku,
       name: body.name,
       price: body.price,
+      quantity: parseStockInput(body.quantity, 0),
+      lowStockThreshold: parseStockInput(
+        body.lowStockThreshold,
+        DEFAULT_LOW_STOCK_THRESHOLD,
+      ),
       details: body.details,
       images: body.images,
       cid: body.cid,
@@ -47,7 +56,18 @@ export async function PUT(request) {
   try {
     await dbConnection();
     const body = await request.json();
-    const { id, sku, name, price, details, images, cid, status } = body;
+    const {
+      id,
+      sku,
+      name,
+      price,
+      quantity,
+      lowStockThreshold,
+      details,
+      images,
+      cid,
+      status,
+    } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -60,6 +80,15 @@ export async function PUT(request) {
     if (sku !== undefined) updateData.sku = sku;
     if (name !== undefined) updateData.name = name;
     if (price !== undefined) updateData.price = price;
+    if (quantity !== undefined) {
+      updateData.quantity = parseStockInput(quantity, 0);
+    }
+    if (lowStockThreshold !== undefined) {
+      updateData.lowStockThreshold = parseStockInput(
+        lowStockThreshold,
+        DEFAULT_LOW_STOCK_THRESHOLD,
+      );
+    }
     if (details !== undefined) updateData.details = details;
     if (images !== undefined) updateData.images = images;
     if (cid !== undefined) updateData.cid = cid;
@@ -68,7 +97,7 @@ export async function PUT(request) {
     const updatedProduct = await Product.findByIdAndUpdate(
       id,
       updateData,
-      { new: true },
+      { new: true, runValidators: true },
     );
 
     if (!updatedProduct) {

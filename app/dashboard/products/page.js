@@ -4,6 +4,12 @@ import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
 import Link from "next/link";
 import {
+  isLowStock,
+  isOutOfStock,
+  lowStockThreshold,
+  productQuantity,
+} from "@/lib/stock";
+import {
   EmptyState,
   Icon,
   PageHeader,
@@ -98,6 +104,9 @@ export default function ProductsPage() {
   }
 
   const activeCount = products.filter((p) => p.status === "active").length;
+  const lowStockCount = products.filter(
+    (product) => product.status === "active" && isLowStock(product),
+  ).length;
   const search = query.trim().toLowerCase();
   const filtered = products.filter((product) => {
     if (!search) return true;
@@ -113,12 +122,23 @@ export default function ProductsPage() {
       <PageHeader
         eyebrow="Catalogue"
         title="Products"
-        subtitle={`${products.length} products · ${activeCount} active in your shop catalogue.`}
+        subtitle={`${products.length} products · ${activeCount} active · ${lowStockCount} low stock.`}
         actions={
-          <Link href="/dashboard/products/add" className="btn-primary">
-            <Icon name="plus" className="h-4 w-4" />
-            Add product
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={fetchProducts}
+              disabled={loading}
+              className="btn-secondary"
+            >
+              <Icon name="refresh" className="h-4 w-4" />
+              Refresh
+            </button>
+            <Link href="/dashboard/products/add" className="btn-primary">
+              <Icon name="plus" className="h-4 w-4" />
+              Add product
+            </Link>
+          </div>
         }
       />
 
@@ -176,6 +196,7 @@ export default function ProductsPage() {
                   <th>Product</th>
                   <th>Category</th>
                   <th>Price</th>
+                  <th>Stock</th>
                   <th>Status</th>
                   <th className="text-right">Actions</th>
                 </tr>
@@ -220,6 +241,26 @@ export default function ProductsPage() {
                     </td>
                     <td className="text-sm font-semibold text-slate-800">
                       {money(product.price)}
+                    </td>
+                    <td>
+                      <span
+                        className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                          isOutOfStock(product)
+                            ? "bg-rose-50 text-rose-600"
+                            : isLowStock(product)
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        {isOutOfStock(product)
+                          ? "Out of stock"
+                          : `${productQuantity(product)} in stock`}
+                      </span>
+                      {isLowStock(product) && !isOutOfStock(product) && (
+                        <p className="mt-1 text-[10px] text-slate-400">
+                          Alerts at {lowStockThreshold(product)}
+                        </p>
+                      )}
                     </td>
                     <td>
                       <StatusBadge status={product.status} />

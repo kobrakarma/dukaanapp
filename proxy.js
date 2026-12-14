@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 
-export function middleware(req) {
+export function proxy(req) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get("token");
 
-  if (pathname.startsWith("/dashboard") && !token) {
+  const protectedRoute =
+    pathname.startsWith("/dashboard") || pathname.startsWith("/pos");
+
+  if (protectedRoute && !token) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
@@ -16,5 +19,5 @@ export function middleware(req) {
 }
 
 export const config = {
-  matcher: ["/", "/dashboard/:path*"],
+  matcher: ["/", "/dashboard/:path*", "/pos/:path*"],
 };

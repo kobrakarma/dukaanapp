@@ -10,6 +10,7 @@ import {
   StatusBadge,
   money,
 } from "../../../components/ui";
+import ProductImageUploader from "../../../components/ProductImageUploader";
 
 export default function AddProductPage() {
   const [categories, setCategories] = useState([]);
@@ -17,6 +18,8 @@ export default function AddProductPage() {
     sku: "",
     name: "",
     price: "",
+    quantity: "0",
+    lowStockThreshold: "10",
     details: "",
     cid: "",
     status: "active",
@@ -60,24 +63,6 @@ export default function AddProductPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
-  function handleImageChange(index, e) {
-    const images = [...form.images];
-    images[index] = e.target.value;
-    setForm({ ...form, images });
-  }
-
-  function addImage() {
-    setForm({ ...form, images: [...form.images, ""] });
-  }
-
-  function removeImage(index) {
-    if (form.images.length <= 1) return;
-    setForm({
-      ...form,
-      images: form.images.filter((_, i) => i !== index),
-    });
-  }
-
   async function handleSubmit(e) {
     e.preventDefault();
     setLoading(true);
@@ -93,6 +78,8 @@ export default function AddProductPage() {
           sku: form.sku,
           name: form.name,
           price: Number(form.price),
+          quantity: Number(form.quantity),
+          lowStockThreshold: Number(form.lowStockThreshold || 10),
           details: form.details,
           images,
           cid: form.cid,
@@ -105,6 +92,7 @@ export default function AddProductPage() {
       if (data.success) {
         Swal.fire("Success", "Product added successfully", "success");
         router.push("/dashboard/products");
+        router.refresh();
       } else {
         Swal.fire("Error", data.error || "Failed to add product", "error");
       }
@@ -220,6 +208,39 @@ export default function AddProductPage() {
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label htmlFor="quantity" className="label">
+                    Quantity in stock
+                  </label>
+                  <input
+                    id="quantity"
+                    type="number"
+                    min="0"
+                    step="1"
+                    className="input"
+                    value={form.quantity}
+                    onChange={(e) => setField("quantity", e.target.value)}
+                    placeholder="0"
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="lowStockThreshold" className="label">
+                    Low stock alert at
+                  </label>
+                  <input
+                    id="lowStockThreshold"
+                    type="number"
+                    min="0"
+                    step="1"
+                    className="input"
+                    value={form.lowStockThreshold}
+                    onChange={(e) =>
+                      setField("lowStockThreshold", e.target.value)
+                    }
+                    placeholder="10"
+                  />
+                </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="status" className="label">
                     Status
@@ -271,49 +292,16 @@ export default function AddProductPage() {
                     Product images
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Paste image URLs — the first one becomes the cover
+                    Upload images or paste URLs — the first one becomes the cover
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4 space-y-2.5">
-                {form.images.map((url, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <div className="relative flex-1">
-                      <Icon
-                        name="image"
-                        className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-                      />
-                      <input
-                        type="url"
-                        className="input pl-10"
-                        value={url}
-                        onChange={(e) => handleImageChange(index, e)}
-                        placeholder="https://example.com/image.jpg"
-                      />
-                    </div>
-                    {form.images.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeImage(index)}
-                        className="icon-btn-danger"
-                        aria-label="Remove image"
-                        title="Remove"
-                      >
-                        <Icon name="x" className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={addImage}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-600"
-                >
-                  <Icon name="plus" className="h-4 w-4" />
-                  Add another image
-                </button>
-              </div>
+              <ProductImageUploader
+                images={form.images}
+                onChange={(images) => setField("images", images)}
+                disabled={loading}
+              />
             </section>
 
             <div className="flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row">
@@ -389,6 +377,12 @@ export default function AddProductPage() {
                     {categoryLabel}
                   </span>
                 </div>
+
+                <p className="mt-2 text-xs font-semibold text-slate-500">
+                  {Number(form.quantity) > 0
+                    ? `${form.quantity} in stock`
+                    : "Out of stock"}
+                </p>
 
                 {form.details && (
                   <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-slate-500">
